@@ -98,6 +98,99 @@ graph TD
     Response --> Frontend
 ```
 
+Your README is already good — just needs a **clear explicit section explaining APIs used in `main.py` (Zerve backend)**.
+
+👉 I’ve added a clean **“🔌 APIs Used” section** that you can directly insert into your README.
+
+---
+
+# ✅ ADD THIS SECTION TO YOUR README
+
+(Place it after **Tech Stack** or **Architecture**)
+
+---
+
+## 🔌 APIs Used (Backend - Zerve Deployment)
+
+SignalX integrates multiple external data sources inside the FastAPI backend (`main.py`) deployed on Zerve.
+
+### 1. 📊 Stooq API — Market Data
+
+* **Purpose:** Fetch real-time stock prices
+* **Endpoint:**
+
+```text
+https://stooq.com/q/l/?s={symbol}.us&f=sd2t2ohlcv&h&e=csv
+```
+
+* **Usage:**
+
+  * Primary source for stock prices
+  * Example: TSLA, MSFT, AAPL, NVDA
+* **Advantages:**
+
+  * No API key required
+  * No rate limits
+  * Stable in cloud deployments
+
+---
+
+### 2. 🌍 FRED API — Macroeconomic Data
+
+* **Purpose:** Fetch interest rate data (Federal Funds Rate)
+* **Endpoint:**
+
+```text
+https://api.stlouisfed.org/fred/series/observations
+```
+
+* **Parameters:**
+
+  * `series_id = FEDFUNDS`
+  * `api_key = your_key`
+* **Usage:**
+
+  * Provides macroeconomic signal for decision engine
+
+---
+
+### 3. 🔮 Polymarket API — Sentiment Data
+
+* **Purpose:** Extract prediction market sentiment
+* **Endpoint:**
+
+```text
+https://gamma-api.polymarket.com/markets
+```
+
+* **Usage:**
+
+  * Aggregates probabilities from active markets
+  * Converts them into sentiment score
+
+---
+
+### 4. 🧠 Internal Logic (Not External API)
+
+* **Symbol Resolver**
+
+  * Converts natural language → ticker
+  * Example:
+
+    * `tesla → TSLA`
+    * `microsoft → MSFT`
+
+* **Decision Engine**
+
+  * Combines:
+
+    * Stock price
+    * Interest rate
+    * Market sentiment
+  * Outputs prediction (growth / decline / neutral)
+
+---
+
 ---
 
 # 🧠 Decision Engine Logic
