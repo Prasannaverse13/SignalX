@@ -1,0 +1,68 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Inter", ui-sans-serif, system-ui, sans-serif;
+  
+  --color-background: #050505;
+  --color-surface: #131313;
+  --color-surface-bright: #3a3939;
+  --color-primary: #b3c5ff;
+  --color-on-primary: #002b75;
+  --color-primary-container: #5e8bff;
+  --color-on-primary-container: #002567;
+  --color-secondary: #d8b9ff;
+  --color-on-secondary: #450086;
+  --color-secondary-container: #6e06d0;
+  --color-on-secondary-container: #d5b5ff;
+  --color-tertiary: #ffb694;
+  --color-on-tertiary: #561f00;
+  --color-tertiary-container: #ec6a1d;
+  --color-on-tertiary-container: #4c1a00;
+  --color-error: #ffb4ab;
+  --color-on-error: #690005;
+  --color-outline: #8c90a1;
+  --color-on-surface: #e5e2e1;
+  --color-on-surface-variant: #c2c6d8;
+}
+
+@layer base {
+  body {
+    @apply bg-background text-on-surface font-sans antialiased;
+  }
+}
+
+@layer components {
+  .glass {
+    @apply bg-white/[0.03] backdrop-blur-xl border border-white/[0.08];
+  }
+  
+  .glass-hover {
+    @apply hover:bg-white/[0.06] hover:border-white/[0.15] transition-all duration-300;
+  }
+
+  .liquid-glass {
+    @apply bg-white/[0.01] backdrop-blur-3xl border-b border-white/[0.05];
+    background-image: linear-gradient(
+      to bottom fixed,
+      rgba(255, 255, 255, 0.05) 0%,
+      transparent 100%
+    );
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.1);
+  }
+
+  .ai-indicator {
+    position: relative;
+  }
+  
+  .ai-indicator::after {
+    content: '';
+    position: absolute;
+    bottom: -2px;
+    left: 0;
+    width: 100%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, #b3c5ff, transparent);
+  }
+}
