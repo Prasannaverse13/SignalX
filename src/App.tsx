@@ -54,7 +54,7 @@ interface MarketData {
   updatedAt: string;
   history?: { name: string; price: number }[];
   news_sentiment?: NewsSentiment;
-  status?: "SUCCESS" | "THROTTLED" | "FAILED";
+  status?: "SUCCESS" | "THROTTLED" | "FAILED" | "ANALYZING";
 }
 
 export default function App() {
@@ -214,56 +214,55 @@ export default function App() {
     setError(null);
     setTimeframe(period);
 
-    try {
-      // 1. Fetch from proxy (external API)
-      let baseData: MarketData | null = null;
-      try {
-        const response = await fetch("/api/predict", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ symbol })
-        });
-        if (response.ok) baseData = await response.json();
-      } catch (err) {
-        console.warn("Base API failed, relying on Gemini...");
-      }
+    // Shared update function to merge data incrementally
+    const generateHeuristics = (base: MarketData | null) => {
+      if (!base) return { signals: ["Initializing signal discovery..."], risks: ["Bootstrapping risk parameters..."] };
+      
+      const isBullish = (base.prediction?.toLowerCase().includes("growth") || base.live_data.polymarket_sentiment > 0.5);
+      const isMacroTight = base.live_data.interest_rate > 3.5;
 
-      // 2. Fetch/Enrich from Gemini
-      const geminiData = await getGeminiIntelligence(symbol, period);
+      const signals = isBullish 
+        ? ["Positive sentiment bias detected in prediction markets", "Buying pressure accumulating on recent price handles", "Favorable technical divergence emerging"]
+        : ["Speculative caution observed in signal channels", "Neutral consolidation pattern forming", "Volatility compression ahead of next macro cycle"];
+      
+      const risks = isMacroTight
+        ? ["Liquidity tightening due to high interest rate environment", "Macro yield sensitivity increasing", "Potential for valuation compression"]
+        : ["Standard market volatility risks", "Competitive displacement vectors", "Regulatory landscape shifts"];
 
-      if (!baseData && !geminiData) {
-        throw new Error("AI Signal Limit exceeded. Please try again in 60s.");
-      }
+      return { signals, risks };
+    };
 
-      // 3. Construct final data
+    const updateMergedData = (base: MarketData | null, gemini: Partial<MarketData> | null, status: "SUCCESS" | "THROTTLED" | "FAILED" | "ANALYZING") => {
+      const heuristics = generateHeuristics(base);
+      
       const merged: MarketData = {
-        symbol: baseData?.symbol || geminiData?.symbol || symbol.toUpperCase(),
+        symbol: base?.symbol || gemini?.symbol || symbol.toUpperCase(),
         live_data: {
-          stock_price: baseData?.live_data?.stock_price ?? geminiData?.live_data?.stock_price ?? 0,
-          interest_rate: baseData?.live_data?.interest_rate ?? geminiData?.live_data?.interest_rate ?? 0,
-          polymarket_sentiment: baseData?.live_data?.polymarket_sentiment ?? geminiData?.live_data?.polymarket_sentiment ?? 0,
+          stock_price: base?.live_data?.stock_price ?? gemini?.live_data?.stock_price ?? 0,
+          interest_rate: base?.live_data?.interest_rate ?? gemini?.live_data?.interest_rate ?? 0,
+          polymarket_sentiment: base?.live_data?.polymarket_sentiment ?? gemini?.live_data?.polymarket_sentiment ?? 0,
         },
-        prediction: geminiData?.prediction || baseData?.prediction || (baseData ? "NEUTRAL" : "QUOTA_LIMITED"),
-        confidence: geminiData?.confidence || baseData?.confidence || 0.5,
-        key_signals: (geminiData?.key_signals && geminiData.key_signals.length > 0) 
-          ? geminiData.key_signals 
-          : (baseData?.key_signals && baseData.key_signals.length > 0) 
-            ? baseData.key_signals 
-            : ["Intelligence feed temporarily throttled by high AI demand."],
-        risk_factors: (geminiData?.risk_factors && geminiData.risk_factors.length > 0) 
-          ? geminiData.risk_factors 
-          : (baseData?.risk_factors && baseData.risk_factors.length > 0) 
-            ? baseData.risk_factors 
-            : ["Risk mitigation analysis delayed by AI quota limit."],
-        summary: geminiData?.summary || baseData?.summary || "Full AI SignalX enrichment is currently unavailable due to high API demand. Basic price metrics may still be active. Please use the Add/Refresh feature after a short delay.",
-        history: (geminiData?.history && geminiData.history.length > 0) 
-          ? geminiData.history 
-          : (baseData?.history && baseData.history.length > 0) 
-            ? baseData.history 
-            : Array.from({ length: 15 }, (_, i) => ({ name: `Pt ${i+1}`, price: (baseData?.live_data?.stock_price ?? 0) })),
-        news_sentiment: geminiData?.news_sentiment || baseData?.news_sentiment || { score: 0.5, summary: "News aggregation throttled.", headlines: [] },
+        prediction: gemini?.prediction || base?.prediction || (base ? "NEUTRAL" : "FETCHING..."),
+        confidence: gemini?.confidence || base?.confidence || 0.5,
+        key_signals: (gemini?.key_signals && gemini.key_signals.length > 0) 
+          ? gemini.key_signals 
+          : (base?.key_signals && base.key_signals.length > 0) 
+            ? base.key_signals 
+            : status === "ANALYZING" ? heuristics.signals : ["Intelligence feed temporarily unavailable."],
+        risk_factors: (gemini?.risk_factors && gemini.risk_factors.length > 0) 
+          ? gemini.risk_factors 
+          : (base?.risk_factors && base.risk_factors.length > 0) 
+            ? base.risk_factors 
+            : status === "ANALYZING" ? heuristics.risks : ["Risk mitigation analysis delayed."],
+        summary: gemini?.summary || base?.summary || (status === "ANALYZING" ? "Engaging Gemini Intelligence Engine for deep signal synthesis..." : "AI SignalX enrichment is currently unavailable."),
+        history: (gemini?.history && gemini.history.length > 0) 
+          ? gemini.history 
+          : (base?.history && base.history.length > 0) 
+            ? base.history 
+            : Array.from({ length: 15 }, (_, i) => ({ name: `Pt ${i+1}`, price: (base?.live_data?.stock_price ?? (gemini?.live_data?.stock_price ?? 0)) })),
+        news_sentiment: gemini?.news_sentiment || base?.news_sentiment || { score: 0.5, summary: status === "ANALYZING" ? "Processing global news sentiment..." : "News aggregation throttled.", headlines: [] },
         updatedAt: new Date().toLocaleTimeString(),
-        status: geminiData ? "SUCCESS" : (baseData ? "FAILED" : "THROTTLED")
+        status: status === "ANALYZING" ? "ANALYZING" : (gemini ? "SUCCESS" : (base ? "FAILED" : "THROTTLED"))
       };
 
       setComparisonData(prev => {
@@ -276,11 +275,45 @@ export default function App() {
         return [...prev, merged];
       });
 
-      if (merged.status === "THROTTLED") {
-        addNotification(`AI Signals Throttled for ${merged.symbol}. Showing price data only.`);
+      if (status !== "ANALYZING") {
+        checkAlerts(merged);
+      }
+    };
+
+    try {
+      let finalBase: MarketData | null = null;
+      let finalGemini: Partial<MarketData> | null = null;
+
+      // Start Gemini in background but don't await yet if we want base first
+      const geminiPromise = getGeminiIntelligence(symbol, period);
+
+      // 1. Fetch from base API first (usually faster)
+      try {
+        const baseResponse = await fetch("/api/predict", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ symbol })
+        });
+        if (baseResponse.ok) {
+          finalBase = await baseResponse.json();
+          // Update UI with base data immediately and stop global loading
+          updateMergedData(finalBase, null, "ANALYZING");
+          setIsAnalyzing(false); 
+        }
+      } catch (err) {
+        console.warn("Base API failed:", err);
       }
 
-      checkAlerts(merged);
+      // 2. Wait for Gemini to finish
+      finalGemini = await geminiPromise;
+
+      if (!finalBase && !finalGemini) {
+        throw new Error("AI Signal Limit exceeded. Please try again in 60s.");
+      }
+
+      // 3. Final merge
+      updateMergedData(finalBase, finalGemini, finalGemini ? "SUCCESS" : "FAILED");
+      
       setSearchQuery("");
     } catch (err: any) {
       console.error(err);
@@ -568,10 +601,11 @@ export default function App() {
                     <motion.div 
                       layout
                       key={d.symbol}
-                      className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-[10px] font-black tracking-tighter uppercase transition-colors ${d.status === 'THROTTLED' ? 'bg-error/20 text-error' : 'bg-white/10 text-white'}`}
+                      className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-[10px] font-black tracking-tighter uppercase transition-colors ${d.status === 'THROTTLED' ? 'bg-error/20 text-error' : d.status === 'ANALYZING' ? 'bg-primary/20 text-primary animate-pulse' : 'bg-white/10 text-white'}`}
                     >
-                      {d.status === 'THROTTLED' ? <AlertTriangle className="h-3 w-3" /> : <Sparkles className="h-3 w-3 text-primary" />}
+                      {d.status === 'THROTTLED' ? <AlertTriangle className="h-3 w-3" /> : d.status === 'ANALYZING' ? <Loader2 className="h-3 w-3 animate-spin text-primary" /> : <Sparkles className="h-3 w-3 text-primary" />}
                       {d.symbol}
+                      {d.status === 'ANALYZING' && <span className="text-[8px] font-bold opacity-60 ml-1">ENRICHING...</span>}
                       {d.status === 'THROTTLED' && (
                         <button 
                           onClick={() => handleAnalyze(d.symbol, timeframe, true)} 

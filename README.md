@@ -104,6 +104,12 @@ Your README is already good — just needs a **clear explicit section explaining
 
 ---
 
+# ✅ ADD THIS SECTION TO YOUR README
+
+(Place it after **Tech Stack** or **Architecture**)
+
+---
+
 ## 🔌 APIs Used (Backend - Zerve Deployment)
 
 SignalX integrates multiple external data sources inside the FastAPI backend (`main.py`) deployed on Zerve.
